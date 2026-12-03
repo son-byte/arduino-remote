@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>아두이노 리모컨</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; background: #f4f6f8; display: flex; justify-content: center; padding: 20px; margin: 0; }
+    .container { width: 100%; max-width: 360px; background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { text-align: center; font-size: 18px; margin: 0 0 15px; color: #222; }
+    .status-box { background: #2b2d30; color: #fff; border-radius: 10px; padding: 14px; font-size: 13px; margin-bottom: 16px; }
+    .conn-info { color: #9aa0a6; font-size: 11px; margin-bottom: 6px; }
+    .mode-title { font-weight: bold; font-size: 15px; margin-bottom: 10px; }
+    .status-item { display: flex; align-items: center; margin: 5px 0; color: #ddd; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; margin-right: 8px; }
+    .dot.on { background: #fbbc04; box-shadow: 0 0 6px #fbbc04; }
+    button { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 10px; transition: 0.15s; }
+    button:active { transform: scale(0.98); }
+    .btn-next { background: #1a73e8; color: white; }
+    .divider { font-size: 11px; color: #888; margin: 12px 0 8px; }
+    .btn-port { background: #e8eaed; color: #3c4043; }
+    .btn-port.active { background: #1e8e3e; color: white; }
+    .btn-off { background: #fff; color: #5f6368; border: 1px solid #dadce0; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>아두이노 리모컨</h2>
+  <div class="status-box">
+    <div class="conn-info" id="connText">서버 연결 중... · ID lvim03152</div>
+    <div class="mode-title" id="modeText">스위치 모드: 모드 4</div>
+    <div class="status-item"><span class="dot" id="dot7"></span><span id="txt7">D7 LED 꺼짐</span></div>
+    <div class="status-item"><span class="dot" id="dot8"></span><span id="txt8">D8 LED 꺼짐</span></div>
+    <div class="status-item"><span class="dot" id="dot9"></span><span id="txt9">D9 부저 꺼짐</span></div>
+  </div>
+
+  <button class="btn-next" onclick="sendCmd('NEXT')">다음 ▶ (스위치와 같음)</button>
+  <div class="divider">포트 따로 켜기/끄기</div>
+  <button class="btn-port" id="btn7" onclick="sendCmd('D7')">D7 LED 켜기</button>
+  <button class="btn-port" id="btn8" onclick="sendCmd('D8')">D8 LED 깜빡임</button>
+  <button class="btn-port" id="btn9" onclick="sendCmd('D9')">D9 부저 도레미</button>
+  <button class="btn-off" onclick="sendCmd('OFF')">모두 끄기</button>
+</div>
+
+<script>
+  const deviceID = "lvim03152"; 
+  const topicCmd = `arduino/remote/${deviceID}/cmd`;
+  const topicStatus = `arduino/remote/${deviceID}/status`;
+
+  const client = mqtt.connect('wss://://hivemq.com');
+
+  client.on('connect', () => {
+    document.getElementById('connText').innerText = `서버 연결됨 · ID ${deviceID} · 아두이노 온라인`;
+    client.subscribe(topicStatus);
+    sendCmd('SYNC');
+  });
+
+  client.on('message', (topic, message) => {
+    if (topic === topicStatus) {
+      const data = JSON.parse(message.toString());
+      document.getElementById('modeText').innerText = `스위치 모드: 모드 ${data.mode}`;
+      
+      updateUI('7', data.d7, 'D7 LED 켜짐', 'D7 LED 꺼짐');
+      updateUI('8', data.d8, 'D8 LED 깜빡임', 'D8 LED 꺼짐');
+      updateUI('9', data.d9, 'D9 부저 도레미', 'D9 부저 꺼짐');
+    }
+  });
+
+  function updateUI(pin, isOn, onText, offText) {
+    document.getElementById(`dot${pin}`).className = isOn ? 'dot on' : 'dot';
+    document.getElementById(`txt${pin}`).innerText = isOn ? onText : offText;
+    document.getElementById(`btn${pin}`).className = isOn ? 'btn-port active' : 'btn-port';
+  }
+
+  function sendCmd(cmd) {
+    client.publish(topicCmd, cmd);
+  }
+</script>
+</body>
+</html>
